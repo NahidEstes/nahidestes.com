@@ -40,3 +40,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# Never commit database exports, recovery material or private tool configs.
+*.archive
+*.archive.enc
+*.bson
+*.bson.gz
+*.backup
+*.partial
+/backup/
+/backups/

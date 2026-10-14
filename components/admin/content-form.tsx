@@ -5,15 +5,21 @@ import { cloneElement, isValidElement, useCallback, useEffect, useId, useRef, us
 import { ExternalLink, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import type { ArticleImage, ContentCollection } from "@/types/content";
+import type { ArticleImage, CollectionPhoto, RelatedArticleReference, ContentCollection } from "@/types/content";
 import { ArticleBuilder, normalizeBuilderSections, type BuilderSection } from "./article-builder/article-builder";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { ImageThumbnail, ImageUrlField } from "./image-url-field";
 import { ArticleSettingsDrawer } from "./article-settings-drawer";
 import { SettingsAccordion } from "./settings-accordion";
-import { hasCustomAuthor, normalizeEditorFieldErrors, settingsPanelForField, toLocalDateTimeInput, type EditorSettingsPanel } from "@/lib/admin/editor-settings";
+import { hasCustomAuthor, normalizeEditorFieldErrors, settingsPanelForField, type EditorSettingsPanel } from "@/lib/admin/editor-settings";
+import { fromRiyadhInput, toRiyadhInput } from "@/lib/scheduling";
 import { PublishPanel } from "./publish-panel";
+import { CollectionPhotosEditor } from "./collection-photos-editor";
+import { RelatedArticlePicker } from "./related-article-picker";
+import { normalizeCollectionPhotos } from "@/lib/photography-core";
 import { RevisionHistory } from "./revision-history";
+import { ProjectCaseStudy } from "./project-case-study";
+import type { CaseStudy } from "@/lib/site-config-schema";
 import { RichTextEditor } from "./rich-text-editor";
 import { apiRequest, contentLabels, publicBases, type AdminRole, type ApiError } from "./admin-types";
 import { useToast } from "./toast-provider";
@@ -24,6 +30,7 @@ type FormValues = {
   featuredImage: string; imageAlt: string; featuredImageCaption: string; featuredImageWidth: string; featuredImageHeight: string; featuredImageDecorative: boolean;
   seoTitle: string; seoDescription: string; ogImage: string; ogImageAlt: string; ogImageCaption: string; ogImageWidth: string; ogImageHeight: string; ogImageDecorative: boolean;
   readingTime: string; authorName: string; authorTitle: string; authorBio: string; authorImage: string; authorImageAlt: string; authorImageCaption: string; authorImageWidth: string; authorImageHeight: string; authorImageDecorative: boolean;
+  order: string; capturedAt: string; journeyEnd: string;
   country: string; location: string; technologies: string; projectUrl: string; repositoryUrl: string; year: string;
 };
 
@@ -33,6 +40,7 @@ const defaults: FormValues = {
   featuredImage: "", imageAlt: "", featuredImageCaption: "", featuredImageWidth: "", featuredImageHeight: "", featuredImageDecorative: false,
   seoTitle: "", seoDescription: "", ogImage: "", ogImageAlt: "", ogImageCaption: "", ogImageWidth: "", ogImageHeight: "", ogImageDecorative: false,
   readingTime: "", authorName: "", authorTitle: "", authorBio: "", authorImage: "", authorImageAlt: "", authorImageCaption: "", authorImageWidth: "", authorImageHeight: "", authorImageDecorative: false,
+  order: "0", capturedAt: "", journeyEnd: "",
   country: "", location: "", technologies: "", projectUrl: "", repositoryUrl: "", year: "",
 };
 
@@ -48,7 +56,7 @@ export type DefaultAuthor = { name: string; title: string; biography: string; im
 export function ContentForm({ collection, id, role, defaultAuthor }: { collection: ContentCollection; id?: string; role: AdminRole; defaultAuthor: DefaultAuthor }) {
   const router = useRouter();
   const { notify } = useToast();
-  const { register, getValues, reset, setValue, watch } = useForm<FormValues>({ defaultValues: defaults, shouldUnregister: false });
+  const { register, getValues, reset, setValue, watch } = useForm<FormValues>({ defaultValues: { ...defaults, ...(collection === "photography" ? { content: "" } : {}) }, shouldUnregister: false });
   const formRef = useRef<HTMLFormElement>(null);
   const settingsId = useId();
   const settingsInitialized = useRef(false);
@@ -60,7 +68,10 @@ export function ContentForm({ collection, id, role, defaultAuthor }: { collectio
   const [customSocialImage, setCustomSocialImage] = useState(false);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const [sections, setSections] = useState<BuilderSection[]>([]);
+  const [caseStudy, setCaseStudy] = useState<CaseStudy>({});
   const [gallery, setGallery] = useState<ArticleImage[]>([]);
+  const [photos, setPhotos] = useState<CollectionPhoto[]>([]);
+  const [relatedArticles, setRelatedArticles] = useState<RelatedArticleReference[]>([]);
   const [version, setVersion] = useState(0);
   const [recordId, setRecordId] = useState(id);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -87,10 +98,13 @@ export function ContentForm({ collection, id, role, defaultAuthor }: { collectio
     reset({
       ...defaults,
       ...item,
+      content: String(item.content || (collection === "photography" ? "" : defaults.content)),
+      featuredImage: String(item.featuredImage || item.coverImage || ""), excerpt: String(item.excerpt || item.description || ""),
+      order: String(item.order || 0), capturedAt: item.capturedAt ? String(item.capturedAt).slice(0, 10) : "", journeyEnd: item.journeyEnd ? String(item.journeyEnd).slice(0, 10) : "",
       commentsEnabled: item.commentsEnabled !== false,
       tags: Array.isArray(item.tags) ? item.tags.join(", ") : "",
       technologies: Array.isArray(item.technologies) ? item.technologies.join(", ") : "",
-      publishedAt: toDateInput(item.publishedAt), scheduledAt: toLocalDateTimeInput(item.scheduledAt),
+      publishedAt: toDateInput(item.publishedAt), scheduledAt: toRiyadhInput(item.scheduledAt),
       readingTime: item.readingTime ? String(item.readingTime) : "", year: item.year ? String(item.year) : "",
       featuredImageWidth: item.featuredImageWidth ? String(item.featuredImageWidth) : "", featuredImageHeight: item.featuredImageHeight ? String(item.featuredImageHeight) : "",
       authorImageWidth: item.authorImageWidth ? String(item.authorImageWidth) : "", authorImageHeight: item.authorImageHeight ? String(item.authorImageHeight) : "",
@@ -100,16 +114,19 @@ export function ContentForm({ collection, id, role, defaultAuthor }: { collectio
     setCustomAuthor(hasCustomAuthor(item));
     setCustomSocialImage(Boolean(item.ogImage));
     if (!settingsInitialized.current) {
-      setOpenPanel(item.featuredImage ? null : "featured");
+      setOpenPanel(item.featuredImage || item.coverImage ? null : "featured");
       settingsInitialized.current = true;
     }
     setSections(normalizeBuilderSections(item.sections));
+    setCaseStudy(item.caseStudy && typeof item.caseStudy === "object" ? item.caseStudy as CaseStudy : {});
     setGallery(Array.isArray(item.gallery) ? item.gallery as ArticleImage[] : []);
+    setPhotos(normalizeCollectionPhotos(item));
+    setRelatedArticles(Array.isArray(item.relatedArticles) ? item.relatedArticles.map((ref) => ({ type: ref.type, id: String(ref.id) })) : []);
     setVersion(Number(item.version || 0));
     changeVersion.current = 0;
     setSaveState("idle");
     setLoaded(true);
-  }, [reset]);
+  }, [collection, reset]);
 
   const load = useCallback(async () => {
     if (!recordId) return;
@@ -148,6 +165,7 @@ export function ContentForm({ collection, id, role, defaultAuthor }: { collectio
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
       const form = formRef.current;
       const field = form?.querySelector<HTMLElement>(`[data-error-field="${CSS.escape(first)}"], [name="${CSS.escape(first)}"]`) || form?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      const detail = field?.closest("details"); if (detail) detail.open = true;
       const target = field?.matches("input,textarea,select,button,[contenteditable]") ? field : field?.querySelector<HTMLElement>('input:not(:disabled),textarea,select,[contenteditable="true"]');
       (target || field)?.scrollIntoView({ block: "center", behavior: "instant" });
       target?.focus({ preventScroll: true });
@@ -194,7 +212,7 @@ export function ContentForm({ collection, id, role, defaultAuthor }: { collectio
       featuredImage: values.featuredImage, imageAlt: values.imageAlt, featuredImageCaption: values.featuredImageCaption,
       featuredImageWidth: numberOrUndefined(values.featuredImageWidth), featuredImageHeight: numberOrUndefined(values.featuredImageHeight), featuredImageDecorative: values.featuredImageDecorative,
       category: values.category, tags: values.tags.split(",").map((tag) => tag.trim()).filter(Boolean), status: nextStatus,
-      publishedAt: new Date(values.publishedAt).toISOString(), scheduledAt: values.scheduledAt ? new Date(values.scheduledAt).toISOString() : undefined,
+      publishedAt: new Date(values.publishedAt).toISOString(), scheduledAt: values.scheduledAt ? fromRiyadhInput(values.scheduledAt) : undefined,
       isFeatured: values.isFeatured, seoTitle: values.seoTitle, seoDescription: values.seoDescription, ogImage: customSocialImage ? values.ogImage : "", ogImageAlt: customSocialImage ? values.ogImageAlt : "",
       ogImageCaption: customSocialImage ? values.ogImageCaption : "", ogImageWidth: customSocialImage ? numberOrUndefined(values.ogImageWidth) : undefined, ogImageHeight: customSocialImage ? numberOrUndefined(values.ogImageHeight) : undefined, ogImageDecorative: customSocialImage && values.ogImageDecorative,
       version,
@@ -205,8 +223,8 @@ export function ContentForm({ collection, id, role, defaultAuthor }: { collectio
       authorImageWidth: customAuthor ? numberOrUndefined(values.authorImageWidth) : undefined, authorImageHeight: customAuthor ? numberOrUndefined(values.authorImageHeight) : undefined, authorImageDecorative: customAuthor && values.authorImageDecorative,
     });
     if (collection === "places") Object.assign(payload, { country: values.country, location: values.location });
-    if (collection === "projects") Object.assign(payload, { gallery, technologies: values.technologies.split(",").map((item) => item.trim()).filter(Boolean), projectUrl: values.projectUrl, repositoryUrl: values.repositoryUrl, year: numberOrUndefined(values.year) });
-    if (collection === "photography") Object.assign(payload, { gallery, location: values.location });
+    if (collection === "projects") Object.assign(payload, { caseStudy, gallery, technologies: values.technologies.split(",").map((item) => item.trim()).filter(Boolean), projectUrl: values.projectUrl, repositoryUrl: values.repositoryUrl, year: numberOrUndefined(values.year) });
+    if (collection === "photography") Object.assign(payload, { gallery: photos, relatedArticles, location: values.location, country: values.country, order: Number(values.order || 0), capturedAt: values.capturedAt || null, journeyEnd: values.journeyEnd || null });
     savingRef.current = true;
     setSaving(true);
     setSaveState("saving");
@@ -241,7 +259,7 @@ export function ContentForm({ collection, id, role, defaultAuthor }: { collectio
       router.replace(`/admin/${collection}/${nextId}/edit`);
     }
     return nextId || true;
-  }, [collection, customAuthor, customSocialImage, gallery, getValues, notify, recordId, revealErrors, role, router, sections, setValue, validateClient, version]);
+  }, [collection, caseStudy, customAuthor, customSocialImage, gallery, photos, relatedArticles, getValues, notify, recordId, revealErrors, role, router, sections, setValue, validateClient, version]);
 
   useEffect(() => {
     if (!recordId || saveState !== "dirty" || saving) return;
@@ -288,9 +306,10 @@ export function ContentForm({ collection, id, role, defaultAuthor }: { collectio
     <form ref={formRef} className="admin-editor-form" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <PublishPanel role={role} status={status} saving={saving} saveState={saveState} lastSaved={lastSaved} canPreview={Boolean(recordId)} onSaveDraft={saveDraft} onPublish={publish} onPreview={preview} onSettings={() => setDrawerOpen(true)} settingsOpen={drawerOpen} settingsId={settingsId}/>
       <div className="editor-main-column">
-        <section className="admin-panel form-section"><h2>Story details</h2><div className="field-grid"><Field label="Title" error={fieldErrors.title}><input {...register("title")} onChange={(event) => { setValue("title", event.target.value); if (!recordId) setValue("slug", slugify(event.target.value)); markDirty(); }}/></Field><Field label="Slug" error={fieldErrors.slug}><input {...register("slug")}/></Field></div><Field label="Excerpt" error={fieldErrors.excerpt}><textarea {...register("excerpt")} rows={4}/></Field><Field label={collection === "posts" || collection === "places" ? "Article introduction" : "Description"} error={fieldErrors.content}><RichTextEditor value={watch("content")} onChange={(value) => { setValue("content", value); markDirty(); }}/></Field>{collection === "places" && <div className="field-grid"><Field label="Country"><input {...register("country")}/></Field><Field label="Location"><input {...register("location")}/></Field></div>}{collection === "photography" && <Field label="Location"><input {...register("location")}/></Field>}{collection === "projects" && <><div className="field-grid"><Field label="Technologies, comma separated"><input {...register("technologies")}/></Field><Field label="Year"><input type="number" {...register("year")}/></Field></div><div className="field-grid"><Field label="Project URL"><input type="url" {...register("projectUrl")}/></Field><Field label="Repository URL"><input type="url" {...register("repositoryUrl")}/></Field></div></>}</section>
+        <section className="admin-panel form-section"><h2>{collection === "photography" ? "Collection details" : "Story details"}</h2><div className="field-grid"><Field label="Title" error={fieldErrors.title}><input {...register("title")} onChange={(event) => { setValue("title", event.target.value); if (!recordId) setValue("slug", slugify(event.target.value)); markDirty(); }}/></Field><Field label="Slug" error={fieldErrors.slug}><input {...register("slug")}/></Field></div><Field label={collection === "photography" ? "Short description" : "Excerpt"} error={fieldErrors.excerpt}><textarea {...register("excerpt")} rows={4}/></Field><Field label={collection === "posts" || collection === "places" ? "Article introduction" : collection === "photography" ? "Introduction (optional)" : "Description"} error={fieldErrors.content}><RichTextEditor value={watch("content")} onChange={(value) => { setValue("content", value); markDirty(); }}/></Field>{collection === "places" && <div className="field-grid"><Field label="Country"><input {...register("country")}/></Field><Field label="Location"><input {...register("location")}/></Field></div>}{collection === "photography" && <Field label="Location"><input {...register("location")}/></Field>}{collection === "projects" && <><div className="field-grid"><Field label="Technologies, comma separated"><input {...register("technologies")}/></Field><Field label="Year"><input type="number" {...register("year")}/></Field></div><div className="field-grid"><Field label="Project URL"><input type="url" {...register("projectUrl")}/></Field><Field label="Repository URL"><input type="url" {...register("repositoryUrl")}/></Field></div></>}</section>
+        {collection === "projects" && <ProjectCaseStudy value={caseStudy} onChange={(next) => { setCaseStudy(next); markDirty(); }}/>}
         {(collection === "posts" || collection === "places") && <ArticleBuilder sections={sections} onChange={onSections} errors={fieldErrors}/>}
-        <GalleryEditor images={gallery} onChange={onGallery} label={collection === "posts" || collection === "places" ? "Article gallery" : "Image gallery"}/>
+        {collection === "photography" ? <><section className="admin-panel form-section"><h2>Collection information</h2><div className="field-grid"><Field label="Country (optional)" error={fieldErrors.country}><input {...register("country")}/></Field><Field label="Display order" error={fieldErrors.order}><input type="number" min="0" {...register("order")}/></Field><Field label="Journey / capture date (optional)" error={fieldErrors.capturedAt}><input type="date" {...register("capturedAt")}/></Field><Field label="Journey end (optional)" error={fieldErrors.journeyEnd}><input type="date" {...register("journeyEnd")}/></Field></div></section><CollectionPhotosEditor photos={photos} errors={fieldErrors} cover={featureImage.url} onChange={(next) => { setPhotos(next); markDirty(); }} onCover={setFeaturedImage}/><RelatedArticlePicker value={relatedArticles} onChange={(next) => { setRelatedArticles(next); markDirty(); }}/></> : <GalleryEditor images={gallery} onChange={onGallery} label={collection === "posts" || collection === "places" ? "Article gallery" : "Image gallery"}/>}
         {recordId && (collection === "posts" || collection === "places") && <RevisionHistory collection={collection} id={recordId} refreshKey={revisionRefreshKey} onRestored={load}/>}</div>
       <ArticleSettingsDrawer open={drawerOpen} onClose={closeDrawer} drawerId={settingsId}>
         <details className="publication-options" open={publicationOpen}>
@@ -298,7 +317,7 @@ export function ContentForm({ collection, id, role, defaultAuthor }: { collectio
           <Field label="Publication status" error={fieldErrors.status}><select {...register("status")} disabled={role !== "admin"}><option value="draft">Draft</option><option value="published">Published</option><option value="scheduled">Scheduled</option></select></Field>
           {role !== "admin" && <p className="builder-hint">Editors can save and preview drafts; an administrator publishes them.</p>}
           <Field label="Publication date" error={fieldErrors.publishedAt}><input type="date" {...register("publishedAt")}/></Field>
-          {status === "scheduled" && <Field label="Schedule date and time" error={fieldErrors.scheduledAt}><input type="datetime-local" {...register("scheduledAt")} disabled={role !== "admin"}/></Field>}
+          {status === "scheduled" && <Field label="Schedule date and time (Asia/Riyadh, UTC+03:00)" error={fieldErrors.scheduledAt}><input type="datetime-local" {...register("scheduledAt")} disabled={role !== "admin"}/></Field>}
           <label className="check-label"><input type="checkbox" checked={featured} onChange={(event) => { setValue("isFeatured", event.target.checked); markDirty(); }}/> Feature this item</label>
           {publicUrl && <a className="public-url" href={publicUrl} target="_blank" rel="noreferrer"><ExternalLink size={15}/> Open public URL</a>}
           <button type="button" className="trash-button" onClick={() => { setDrawerOpen(false); setTrashOpen(true); }} disabled={role !== "admin" || !recordId || saving}><Trash2 size={15}/> Move to Trash</button>

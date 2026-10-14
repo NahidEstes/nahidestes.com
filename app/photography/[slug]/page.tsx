@@ -1,3 +1,9 @@
-import type { Metadata } from "next"; import { DetailPage } from "@/components/sections/detail-page"; import { getItem } from "@/lib/data";
-export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{const {slug}=await params;const item=await getItem("photography",slug);return item?{title:item.seoTitle||item.title,description:item.seoDescription||item.excerpt,alternates:{canonical:`/photography/${slug}`},openGraph:{title:item.title,description:item.excerpt,images:[item.featuredImage]}}:{};}
-export default async function Page({params}:{params:Promise<{slug:string}>}){return <DetailPage kind="photography" slug={(await params).slug}/>;}
+import type { Metadata } from "next";
+import { CollectionDetail } from "@/components/photography/collection-detail";
+import { getPublicCollection } from "@/lib/photography";
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const item = await getPublicCollection((await params).slug); if (!item) return {};
+  const title = item.seoTitle || item.title; const description = item.seoDescription || item.excerpt; const image = item.ogImage || item.featuredImage;
+  return { title, description, alternates: { canonical: `/photography/${encodeURIComponent(item.slug)}` }, openGraph: { title, description, type: "website", images: [{ url: image, alt: item.ogImageAlt || item.imageAlt }] }, twitter: { card: "summary_large_image", title, description, images: [image] } };
+}
+export default async function Page({ params }: { params: Promise<{ slug: string }> }) { return <CollectionDetail slug={(await params).slug}/>; }

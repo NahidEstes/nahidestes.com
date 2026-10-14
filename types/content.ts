@@ -9,6 +9,16 @@ export interface ArticleImage {
   decorative?: boolean;
 }
 
+export interface CollectionPhoto extends ArticleImage {
+  id: string;
+  location?: string;
+  capturedAt?: string;
+  credit?: string;
+  source?: string;
+  order: number;
+}
+export interface RelatedArticleReference { type: "posts" | "places"; id: string }
+
 export type ArticleBlock =
   | { id?: string; type: "paragraph"; text: string }
   | { id?: string; type: "heading" | "subheading"; text: string }
@@ -69,6 +79,7 @@ export interface ContentItem {
   ogImageWidth?: number;
   ogImageHeight?: number;
   ogImageDecorative?: boolean;
+  caseStudy?: import("@/lib/site-config-schema").CaseStudy;
   technologies?: string[];
   projectUrl?: string;
   repositoryUrl?: string;
@@ -76,6 +87,10 @@ export interface ContentItem {
   order?: number;
   deletedAt?: string | null;
   version?: number;
+  photos?: CollectionPhoto[];
+  capturedAt?: string;
+  journeyEnd?: string;
+  relatedArticles?: RelatedArticleReference[];
 }
 
 export type ContentCollection = "posts" | "projects" | "photography" | "places";
@@ -165,6 +180,10 @@ export interface ContentBulkResult {
 }
 
 export interface SiteSettingsData {
+  homepage?: import("@/lib/homepage-config").HomepageConfig;
+  homepageDraft?: import("@/lib/homepage-config").HomepageConfig;
+  services?: import("@/lib/site-config-schema").ServiceConfig;
+  contactDetails?: { location?: string; availability?: string; phone?: string };
   siteTitle: string;
   tagline: string;
   biography: string;

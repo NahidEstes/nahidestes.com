@@ -1,4 +1,9 @@
+import { revalidatePath } from "next/cache";
+import { assertUnreservedPath } from "@/lib/redirects";
+import { guardAdmin } from "@/lib/admin/api";
 import { connectDB } from "@/lib/db";
+import { searchableFields } from "@/lib/search-core";
+import { normalizeCollectionPhotos } from "@/lib/photography-core";
 import {
   apiError, apiSuccess, getAdminModel, isAdminCollection, isContentCollection,
   isDuplicateKeyError, requireAdminActor, toFieldErrors,
@@ -13,7 +18,7 @@ function escapeRegex(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export async function GET(request: Request, { params }: { params: Promise<{ collection: string }> }) {
+async function handleGET(request: Request, { params }: { params: Promise<{ collection: string }> }) {
   const auth = await requireAdminActor();
   if ("response" in auth) return auth.response;
   const { collection } = await params;
@@ -56,7 +61,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ coll
   return apiSuccess(docs);
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ collection: string }> }) {
+async function handlePOST(request: Request, { params }: { params: Promise<{ collection: string }> }) {
   const auth = await requireAdminActor();
   if ("response" in auth) return auth.response;
   const { collection } = await params;
@@ -77,9 +82,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ col
     if (Object.keys(imageErrors).length) return apiError(400, "VALIDATION_ERROR", "Please correct the highlighted image fields.", imageErrors);
     const model = getAdminModel(collection);
     if (await model.exists({ slug: payload.slug })) return apiError(409, "DUPLICATE_SLUG", "This slug is already in use.", { slug: ["Choose a unique slug."] });
+    try { await assertUnreservedPath(collection, String(payload.slug)); } catch { return apiError(409, "REDIRECT_CONFLICT", "This URL is reserved by an existing permanent redirect.", { slug: ["Choose another slug or review Redirects."] }); }
     payload = sanitizeContentPayload(payload);
+    if (collection === "photography") { payload.gallery = normalizeCollectionPhotos({ ...payload, photoSchemaVersion: 1 }); payload.photoSchemaVersion = 1; }
+    Object.assign(payload, searchableFields(payload));
     payload.version = 1;
     payload.deletedAt = null;
+    payload.publishedSlugs = payload.status === "published" ? [payload.slug] : [];
     if (collection === "projects" || collection === "photography") {
       payload.description = payload.excerpt;
       payload.coverImage = payload.featuredImage;
@@ -90,6 +99,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ col
     if (collection === "settings") {
       const model = getAdminModel(collection);
       const doc = await model.findOneAndUpdate({ key: "primary" }, { key: "primary", ...payload }, { returnDocument: "after", upsert: true, runValidators: true }).lean();
+      revalidatePath("/", "layout");
       return apiSuccess(doc, 201);
     }
     const doc = await getAdminModel(collection).create(payload);
@@ -99,3 +109,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ col
     return apiError(500, "SAVE_FAILED", "The record could not be saved.");
   }
 }
+export const GET = guardAdmin(handleGET);
+
+export const POST = guardAdmin(handlePOST);

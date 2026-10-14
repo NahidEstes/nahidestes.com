@@ -21,12 +21,19 @@ const adminNavigation = [
   ["Subscribers", "/admin/subscribers", "subscribers", Users],
   ["Messages", "/admin/messages", "messages", Mail],
   ["Trash", "/admin/trash", "trash", Trash2],
+  ["Content health", "/admin/health", "health", LayoutDashboard],
+  ["Redirects", "/admin/redirects", "redirects", Map],
+  ["Topics & destinations", "/admin/curated", "curated", Map],
+  ["Homepage", "/admin/homepage", "homepage", LayoutDashboard],
+  ["Work with me", "/admin/services", "services", FolderKanban],
   ["Settings", "/admin/settings", "settings", Settings],
 ] as const;
 
 export function AdminSidebar({ section, role }: { section: string; role: AdminRole }) {
   const navigation = role === "admin" ? [...contentNavigation, ...adminNavigation] : contentNavigation;
   const [pendingComments, setPendingComments] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  useEffect(() => { if (role !== "admin") return; const refresh = () => { void apiRequest<{ unread: number }>("/api/admin/inbox?limit=1").then((result) => { if (result.ok) setUnreadMessages(result.data.unread); }); }; refresh(); window.addEventListener("nahid-inbox", refresh); return () => window.removeEventListener("nahid-inbox", refresh); }, [role]);
   useEffect(() => { void apiRequest<{ statusCounts: { pending: number } }>("/api/admin/comments?status=pending&limit=1").then((result) => { if (result.ok) setPendingComments(result.data.statusCounts.pending); }); }, []);
-  return <aside className="admin-sidebar"><Link className="brand" href="/">NAHID ESTES</Link><nav className="admin-nav" aria-label="Admin navigation">{navigation.map(([label, href, key, Icon]) => <Link key={href} href={href} className={section === key ? "active" : ""}><Icon size={17}/>{label}{key === "comments" && pendingComments > 0 && <span className="admin-nav-count" aria-label={`${pendingComments} pending comments`}>{pendingComments > 99 ? "99+" : pendingComments}</span>}</Link>)}</nav><div className="admin-nav logout"><button type="button" onClick={() => signOut({ callbackUrl: "/admin/login" })}><LogOut size={17}/>Logout</button></div></aside>;
+  return <aside className="admin-sidebar"><Link className="brand" href="/">NAHID ESTES</Link><nav className="admin-nav" aria-label="Admin navigation">{navigation.map(([label, href, key, Icon]) => <Link key={href} href={href} className={section === key ? "active" : ""}><Icon size={17}/>{label}{key === "messages" && unreadMessages > 0 && <span className="admin-nav-count" aria-label={`${unreadMessages} unread messages`}>{unreadMessages > 99 ? "99+" : unreadMessages}</span>}{key === "comments" && pendingComments > 0 && <span className="admin-nav-count" aria-label={`${pendingComments} pending comments`}>{pendingComments > 99 ? "99+" : pendingComments}</span>}</Link>)}</nav><div className="admin-nav logout"><button type="button" onClick={() => signOut({ callbackUrl: "/admin/login" })}><LogOut size={17}/>Logout</button></div></aside>;
 }

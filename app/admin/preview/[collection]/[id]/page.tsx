@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { notFound, redirect } from "next/navigation";
 import { ArticleDetailPage } from "@/components/sections/article-detail-page";
 import { DetailPage } from "@/components/sections/detail-page";
+import { CollectionDetail } from "@/components/photography/collection-detail";
 import { isContentCollection, isValidObjectId } from "@/lib/admin/api";
 import { authOptions } from "@/lib/auth";
 import { normalizeContentItem } from "@/lib/data";
@@ -35,5 +36,6 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
   }
   const item = normalizeContentItem(source);
   if (collection === "posts" || collection === "places") return <ArticleDetailPage kind={collection} slug={item.slug} previewItem={item}/>;
+  if (collection === "photography") return <CollectionDetail slug={item.slug} previewItem={item}/>;
   return <DetailPage kind={collection} slug={item.slug} previewItem={item}/>;
 }

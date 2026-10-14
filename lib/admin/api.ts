@@ -71,3 +71,17 @@ export function toFieldErrors(issues: { path: PropertyKey[]; message: string }[]
 export function isDuplicateKeyError(error: unknown): error is { code: number } {
   return typeof error === "object" && error !== null && "code" in error && (error as { code?: number }).code === 11000;
 }
+
+export function guardAdmin<Args extends unknown[]>(handler: (...args: Args) => Promise<Response | undefined>) {
+  return async (...args: Args): Promise<Response> => {
+    try {
+      const request = args[0];
+      if (request instanceof Request && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+        const origin = request.headers.get("origin");
+        const allowed = [new URL(request.url).origin, ...(process.env.NEXTAUTH_URL ? [new URL(process.env.NEXTAUTH_URL).origin] : [])];
+        if (origin && !allowed.includes(origin)) return apiError(403, "INVALID_ORIGIN", "This request origin is not allowed.");
+      }
+      return await handler(...args) || apiError(503, "REQUEST_UNAVAILABLE", "The operation could not be completed."); }
+    catch { const { diagnostic } = await import("@/lib/diagnostics"); diagnostic("ADMIN_REQUEST_FAILED"); return apiError(503, "REQUEST_UNAVAILABLE", "The operation could not be completed. Please retry."); }
+  };
+}

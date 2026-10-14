@@ -62,7 +62,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ col
         if (collection === "posts" || collection === "places") await ArticleRevision.deleteMany({ articleId: id, contentCollection: collection });
       } else {
         await createArticleRevision(collection, document, auth.actor);
-        await model.updateOne({ _id: id }, { $set: update, $inc: { version: 1 } }, { runValidators: true });
+        await model.updateOne({ _id: id }, { $set: update, $inc: { version: 1 }, $unset: { publishingRetryAt: "" }, ...(document.status === "published" || requestData.action === "publish" ? { $addToSet: { publishedSlugs: document.slug } } : {}) }, { runValidators: true });
       }
       affected += 1;
     } catch { failed.push({ id, title, message: "The update failed." }); }

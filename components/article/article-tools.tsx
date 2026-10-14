@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Bookmark, Check, Copy, Link2, Share2 } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
+import { bookmarkSnapshot, matchesBookmark, parseBookmarks, subscribeBookmarks, writeBookmarks } from "@/lib/bookmarks";
+
 export type TocItem = { id: string; number: string; title: string };
 export type RelatedStory = { title: string; href: string; image: string; imageAlt: string; label: string };
 
@@ -24,16 +26,18 @@ export function ReadingProgress() {
   return <div className="reading-progress" aria-hidden="true"><span style={{ width: `${progress}%` }}/></div>;
 }
 
-export function HeroArticleActions({ articleId, title, url }: { articleId: string; title: string; url: string }) {
+export function HeroArticleActions({ articleId, articleType, slug, title, url }: { articleId: string; articleType: "posts" | "places"; slug: string; title: string; url: string }) {
   const [message, setMessage] = useState("");
-  const saved = useSyncExternalStore(
-    (onStoreChange) => { window.addEventListener("storage", onStoreChange); window.addEventListener("nahid-bookmarks", onStoreChange); return () => { window.removeEventListener("storage", onStoreChange); window.removeEventListener("nahid-bookmarks", onStoreChange); }; },
-    () => (JSON.parse(localStorage.getItem("nahid-bookmarks") || "[]") as string[]).includes(articleId),
-    () => false,
-  );
-  const bookmark = () => { const ids = JSON.parse(localStorage.getItem("nahid-bookmarks") || "[]") as string[]; const next = saved ? ids.filter(id => id !== articleId) : [...new Set([...ids, articleId])]; localStorage.setItem("nahid-bookmarks", JSON.stringify(next)); window.dispatchEvent(new Event("nahid-bookmarks")); setMessage(saved ? "Removed from saved stories" : "Saved for later"); };
-  const share = async () => { if (navigator.share) { await navigator.share({ title, url }); return; } await navigator.clipboard.writeText(url); setMessage("Link copied"); };
-  return <div className="hero-article-actions"><button type="button" onClick={bookmark} aria-pressed={saved}><Bookmark size={17} fill={saved ? "currentColor" : "none"}/>{saved ? "Saved" : "Save"}</button><button type="button" onClick={share}><Share2 size={17}/>Share</button><span className="sr-only" role="status">{message}</span></div>;
+  const saved = useSyncExternalStore(subscribeBookmarks, () => parseBookmarks(bookmarkSnapshot()).refs.some((ref) => matchesBookmark(ref, { type: articleType, id: articleId, slug })), () => false);
+  const bookmark = () => {
+    const raw = bookmarkSnapshot(); const { refs, invalid } = parseBookmarks(raw);
+    if (raw === "unavailable" || invalid) { setMessage("Saved stories cannot be updated. Open your reading list to review unreadable entries."); return; }
+    if (!saved && refs.length >= 100) { setMessage("Your reading list is full. Remove a story first."); return; }
+    const next = saved ? refs.filter((ref) => !matchesBookmark(ref, { type: articleType, id: articleId, slug })) : [...refs, { type: articleType, ...(/^[a-f\\d]{24}$/i.test(articleId) ? { id: articleId } : { slug }) }];
+    setMessage(writeBookmarks(next) ? saved ? "Removed from saved stories" : "Saved for later" : "This browser does not allow local storage.");
+  };
+  const share = async () => { try { if (navigator.share) await navigator.share({ title, url }); else { await navigator.clipboard.writeText(url); setMessage("Link copied"); } } catch { setMessage("Sharing was cancelled or unavailable."); } };
+  return <div className="hero-article-actions"><button type="button" onClick={bookmark} aria-pressed={saved}><Bookmark size={17} fill={saved ? "currentColor" : "none"}/>{saved ? "Saved" : "Save"}</button><button type="button" onClick={share}><Share2 size={17}/>Share</button><Link href="/saved" aria-label="Open saved stories">Reading list</Link><span className="sr-only" role="status">{message}</span></div>;
 }
 
 export function ArticleSidebarTools({ toc, relatedStories, tags, basePath, url, title }: { toc: TocItem[]; relatedStories: RelatedStory[]; tags: string[]; basePath: string; url: string; title: string }) {

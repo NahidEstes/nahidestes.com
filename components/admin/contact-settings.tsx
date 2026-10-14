@@ -1,0 +1,9 @@
+"use client";
+import { useEffect, useState } from "react";
+import { apiRequest } from "./admin-types";
+import { useToast } from "./toast-provider";
+export function ContactSettings() {
+  const [id, setId] = useState(""); const [values, setValues] = useState({ location: "", availability: "", phone: "" }); const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const { notify } = useToast();
+  useEffect(() => { void apiRequest<{ _id: string; contactDetails?: typeof values }[]>("/api/admin/settings").then((result) => { if (result.ok && result.data[0]) { setId(result.data[0]._id); setValues({ location: "", availability: "", phone: "", ...result.data[0].contactDetails }); } else if (!result.ok) setError(result.error.message); }); }, []);
+  return <form className="admin-panel admin-form" onSubmit={async (e) => { e.preventDefault(); if (!id) return; setBusy(true); const result = await apiRequest(`/api/admin/settings/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ contactDetails: values }) }); setBusy(false); notify(result.ok ? "Contact details saved." : result.error.message, result.ok ? "success" : "error"); }}><h2>Contact details</h2><p>Leave blank to hide. Availability is shown only when you explicitly set it.</p>{error && <p role="alert">{error}</p>}{!id && !error && <p>Save site settings first, then reload this page.</p>}{(Object.keys(values) as Array<keyof typeof values>).map((key) => <div className="field" key={key}><label htmlFor={`contact-setting-${key}`}>{key}</label><input id={`contact-setting-${key}`} maxLength={key === "availability" ? 500 : key === "phone" ? 80 : 180} value={values[key]} onChange={(e) => setValues({ ...values, [key]: e.target.value })}/></div>)}<button className="button" disabled={!id || busy}>{busy ? "Saving…" : "Save contact details"}</button></form>;
+}

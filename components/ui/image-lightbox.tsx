@@ -3,12 +3,15 @@
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useModalFocus } from "./use-modal-focus";
 
 type Preview = {
   id: string;
   src: string;
   alt: string;
   caption?: string;
+  location?: string;
+  credit?: string;
   width: number;
   height: number;
   trigger: HTMLButtonElement;
@@ -58,40 +61,19 @@ export function ImageLightboxProvider({ children }: { children: React.ReactNode 
     });
   }, [orderedIds]);
   const isOpen = Boolean(preview);
+  useModalFocus(isOpen, dialogRef, close);
 
   useEffect(() => {
     if (!isOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
       if (event.key === "ArrowLeft") { event.preventDefault(); navigate(-1); }
       if (event.key === "ArrowRight") { event.preventDefault(); navigate(1); }
-      if (event.key === "Tab") {
-        const controls = Array.from(dialogRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") || []);
-        if (!controls.length) return;
-        const first = controls[0]; const last = controls[controls.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-      }
     };
     document.addEventListener("keydown", onKeyDown);
-    requestAnimationFrame(() => closeButtonRef.current?.focus());
     return () => {
-      document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [isOpen, close, navigate]);
-
-  useEffect(() => {
-    if (!preview) return;
-    const ids = orderedIds();
-    const currentIndex = ids.indexOf(preview.id);
-    for (const offset of [-1, 1]) {
-      const adjacent = previewsRef.current.get(ids[(currentIndex + offset + ids.length) % ids.length]);
-      if (adjacent && adjacent.src !== preview.src) new window.Image().src = adjacent.src;
-    }
-  }, [preview, orderedIds]);
 
   const value = useMemo(() => ({ open, register, unregister }), [open, register, unregister]);
 
@@ -101,18 +83,21 @@ export function ImageLightboxProvider({ children }: { children: React.ReactNode 
       <button ref={closeButtonRef} type="button" className="image-lightbox-close" aria-label="Close image preview" onClick={close}><X size={25}/></button>
       {preview.total > 1 && <button type="button" className="image-lightbox-nav previous" aria-label="View previous image" onClick={() => navigate(-1)}><ChevronLeft size={30}/></button>}
       <figure className="image-lightbox-figure" onMouseDown={(event) => event.stopPropagation()}>
-        <Image src={preview.src} alt={preview.alt} width={preview.width} height={preview.height} sizes="92vw" priority/>
-        {preview.caption && <figcaption>{preview.caption}</figcaption>}
+        <Image src={preview.src} alt={preview.alt} width={preview.width} height={preview.height} sizes="92vw" loading="eager" fetchPriority="high"/>
+        {(preview.caption || preview.location || preview.credit) && <figcaption>{preview.caption}{preview.location && <small>{preview.location}</small>}{preview.credit && <small>Credit: {preview.credit}</small>}</figcaption>}
       </figure>
       {preview.total > 1 && <><span className="image-lightbox-count" aria-live="polite">{preview.index + 1} / {preview.total}</span><button type="button" className="image-lightbox-nav next" aria-label="View next image" onClick={() => navigate(1)}><ChevronRight size={30}/></button></>}
     </div>}
   </LightboxContext.Provider>;
 }
 
-export function LightboxImage({ src, alt, caption, width = 1600, height = 1000, sizes, priority = false, className = "" }: {
+export function LightboxImage({ src, alt, caption, location, credit, preserveAspect = false, width = 1600, height = 1000, sizes, priority = false, className = "" }: {
   src: string;
   alt: string;
   caption?: string;
+  location?: string;
+  credit?: string;
+  preserveAspect?: boolean;
   width?: number;
   height?: number;
   sizes: string;
@@ -126,12 +111,12 @@ export function LightboxImage({ src, alt, caption, width = 1600, height = 1000, 
     if (!lightbox) return;
     const trigger = triggerRef.current;
     if (!trigger) return;
-    lightbox.register({ id, src, alt, caption, width, height, trigger });
+    lightbox.register({ id, src, alt, caption, location, credit, width, height, trigger });
     return () => lightbox.unregister(id);
-  }, [lightbox, id, src, alt, caption, width, height]);
+  }, [lightbox, id, src, alt, caption, location, credit, width, height]);
   if (!lightbox) throw new Error("LightboxImage must be used inside ImageLightboxProvider");
 
-  return <button ref={triggerRef} type="button" data-lightbox-id={id} className={`lightbox-trigger ${className}`.trim()} aria-label={`Enlarge image: ${alt}`} onClick={(event) => lightbox.open({ id, src, alt, caption, width, height, trigger:event.currentTarget })}>
+  return <button ref={triggerRef} type="button" data-lightbox-id={id} style={preserveAspect ? { aspectRatio: `${width} / ${height}` } : undefined} className={`lightbox-trigger ${preserveAspect ? "preserve-aspect" : ""} ${className}`.trim()} aria-label={`Enlarge image: ${alt || caption || "photograph"}`} onClick={(event) => lightbox.open({ id, src, alt, caption, location, credit, width, height, trigger:event.currentTarget })}>
     <Image src={src} alt={alt} fill sizes={sizes} priority={priority}/>
   </button>;
 }

@@ -241,7 +241,9 @@ export async function ArticleDetailPage({
                   </span>
                 </div>
                 <HeroArticleActions
-                  articleId={item._id || `${kind}:${item.slug}`}
+                  articleId={item._id || item.slug}
+                  articleType={kind}
+                  slug={item.slug}
                   title={item.title}
                   url={canonical}
                 />

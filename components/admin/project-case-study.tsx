@@ -1,0 +1,3 @@
+"use client";
+import { caseStudyKeys, type CaseStudy } from "@/lib/site-config-schema";
+export function ProjectCaseStudy({ value, onChange }: { value: CaseStudy; onChange: (next: CaseStudy) => void }) { return <section className="admin-panel form-section"><h2>Case study (optional)</h2><p>Use real details only. Empty sections are hidden publicly.</p>{caseStudyKeys.map((key) => <div className="field" key={key}><label htmlFor={`case-study-${key}`}>{key.charAt(0).toUpperCase() + key.slice(1)}</label><textarea id={`case-study-${key}`} rows={key === "role" ? 2 : 4} maxLength={10000} value={value[key] || ""} onChange={(e) => onChange({ ...value, [key]: e.target.value })}/></div>)}</section>; }
