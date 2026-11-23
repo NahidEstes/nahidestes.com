@@ -2,12 +2,13 @@ import sanitizeHtml from "sanitize-html";
 import { z } from "zod";
 import type { AdminCollection } from "@/lib/admin/api";
 import { caseStudySchema } from "@/lib/site-config-schema";
-import { isAllowedImageUrl } from "@/lib/images";
+import { isAllowedImageUrl, isBundledWorkImageUrl } from "@/lib/images";
 
 const slug = z.string().trim().min(2).max(180).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers, and hyphens only.");
 const plain = (min: number, max: number) => z.string().trim().min(min).max(max);
 const httpsUrl = z.string().trim().url("Enter a valid URL.").refine((value) => value.startsWith("https://"), "Use an HTTPS URL.");
 const optionalHttpsUrl = z.union([httpsUrl, z.literal("")]).optional();
+const contentImageUrl = z.union([httpsUrl, z.string().refine(isBundledWorkImageUrl, "Use an HTTPS image URL or an existing bundled project image.")]);
 const status = z.enum(["draft", "published", "scheduled"]);
 const dateValue = z.union([z.string().datetime(), z.string().date(), z.date()]);
 const richText = (max: number) => z.string().max(max).refine((value) => value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").trim().length > 0, "Rich-text content cannot be empty.");
@@ -16,7 +17,7 @@ export const newsletterSchema = z.object({ email: z.email().max(160) });
 export const contactSchema = z.object({ name: plain(2, 80), email: z.email().max(160), subject: plain(3, 160), message: plain(10, 5000), inquiryType: z.enum(["", "general", "project", "photography", "editorial"]).optional(), projectType: z.string().trim().max(120).optional(), budgetRange: z.string().trim().max(120).optional(), timeline: z.string().trim().max(120).optional() }).strict();
 
 export const articleImageSchema = z.object({
-  url: httpsUrl,
+  url: contentImageUrl,
   alt: z.string().trim().max(220).default(""),
   caption: z.string().trim().max(500).optional(),
   width: z.number().int().positive().max(10000).optional(),
@@ -56,7 +57,7 @@ const sectionsSchema = z.array(articleSectionSchema).max(100).superRefine((secti
 
 const commonContentShape = {
   title: plain(2, 180), slug, excerpt: plain(10, 500), content: richText(100000),
-  featuredImage: httpsUrl, imageAlt: z.string().trim().max(220), category: plain(2, 80),
+  featuredImage: contentImageUrl, imageAlt: z.string().trim().max(220), category: plain(2, 80),
   featuredImageCaption: z.string().trim().max(500).optional(), featuredImageWidth: z.number().int().positive().max(10000).optional(),
   featuredImageHeight: z.number().int().positive().max(10000).optional(), featuredImageDecorative: z.boolean().optional(),
   tags: z.array(plain(1, 80)).max(40).default([]), status, publishedAt: dateValue,

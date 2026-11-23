@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useId, useState } from "react";
+import { isBundledWorkImageUrl } from "@/lib/images";
 import type { ArticleImage } from "@/types/content";
 
 export function ImageThumbnail({ url, alt = "" }: { url: string; alt?: string }) {
@@ -23,7 +24,8 @@ export function ImageUrlField({ value, onChange, label = "Image", error, compact
   const [brokenUrl, setBrokenUrl] = useState<string>();
   const [loadedUrl, setLoadedUrl] = useState<string>();
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const valid = /^https:\/\/[^\s]+$/i.test(value.url);
+  const bundled = isBundledWorkImageUrl(value.url);
+  const valid = bundled || /^https:\/\/[^\s]+$/i.test(value.url);
   const broken = brokenUrl === value.url;
   const update = <K extends keyof ArticleImage>(key: K, next: ArticleImage[K]) => onChange({ ...value, [key]: next });
   const message = (key: keyof ArticleImage) => errors[fieldNames?.[key] || ""]?.join(" ") || (key === "url" ? error : undefined);
@@ -37,7 +39,7 @@ export function ImageUrlField({ value, onChange, label = "Image", error, compact
   </>;
   return <fieldset className={`image-url-field ${compact ? "compact" : ""} ${sidebar ? "sidebar-image-field" : ""}`}>
     <legend>{label}</legend>
-    <div className="field"><label htmlFor={`${id}-url`}>HTTPS image URL</label><input {...controlProps("url")} type="url" value={value.url} onChange={(event) => update("url", event.target.value)} placeholder="https://i.ibb.co/.../image.jpg"/>{feedback("url")}<small>Use a direct HTTPS image link. For ImgBB, copy “Direct link” starting with https://i.ibb.co/.</small></div>
+    <div className="field"><label htmlFor={`${id}-url`}>{bundled ? "Bundled project image" : "HTTPS image URL"}</label><input {...controlProps("url")} type={bundled ? "text" : "url"} value={value.url} onChange={(event) => update("url", event.target.value)} placeholder="https://i.ibb.co/.../image.jpg"/>{feedback("url")}<small>{bundled ? "This project image is included with the website. You can keep it or replace it with a direct HTTPS image link." : "Use a direct HTTPS image link. For ImgBB, copy “Direct link” starting with https://i.ibb.co/."}</small></div>
     {value.url && <div className={`image-url-preview ${!valid || broken ? "invalid" : ""}`}>
       {valid && !broken ? <><img key={value.url} src={value.url} alt={value.decorative ? "" : value.alt || "Preview"} referrerPolicy="no-referrer" onLoad={() => setLoadedUrl(value.url)} onError={() => setBrokenUrl(value.url)}/>{loadedUrl !== value.url && <span role="status" className="image-preview-status">Loading image…</span>}</> : <div><p role="status">{broken ? "The image could not be loaded. Check the direct image URL." : "Enter a valid HTTPS image URL."}</p>{broken && <button type="button" className="settings-customize-button" onClick={() => { setBrokenUrl(undefined); setLoadedUrl(undefined); }}>Retry preview</button>}</div>}
     </div>}

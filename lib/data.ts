@@ -10,6 +10,7 @@ import { normalizeCollectionPhotos, optionalCollectionDate } from "@/lib/photogr
 import type { RelatedArticleReference } from "@/types/content";
 import { cache } from "react";
 import { DataUnavailableError, demoEnabled, diagnostic } from "@/lib/diagnostics";
+import { mergeWorkProjects } from "@/lib/work-projects";
 
 const modelMap = { posts: Post, projects: Project, photography: PhotographyGallery, places: PlaceStory };
 
@@ -20,7 +21,28 @@ export function normalizeContentItem(item: Record<string, unknown>): ContentItem
   };
 }
 
+export const getWorkProjects = cache(async () => {
+  if (!process.env.MONGODB_URI) return mergeWorkProjects([]);
+  if (!await connectDB()) throw new DataUnavailableError();
+  // Unpublished and trashed records suppress matching repository entries.
+  const records = await Project.find({}).lean();
+  return mergeWorkProjects(records.map((record) => ({
+    ...normalizeContentItem(record as Record<string, unknown>),
+    publishedSlugs: Array.isArray(record.publishedSlugs) ? record.publishedSlugs.map(String) : [],
+  })));
+});
+
 export async function getItems(kind: ContentKind, options: { featured?: boolean; limit?: number; category?: string; tag?: string; query?: string; page?: number } = {}) {
+  if (kind === "projects") {
+    let result = await getWorkProjects();
+    if (options.featured) result = result.filter((item) => item.isFeatured);
+    if (options.category) result = result.filter((item) => item.category === options.category);
+    if (options.tag) result = result.filter((item) => item.tags.includes(options.tag as string));
+    if (options.query) { const q = options.query.toLowerCase(); result = result.filter((item) => `${item.title} ${item.excerpt} ${item.tags.join(" ")} ${(item.technologies || []).join(" ")}`.toLowerCase().includes(q)); }
+    const limit = options.limit || 12;
+    const offset = ((options.page || 1) - 1) * limit;
+    return result.slice(offset, offset + limit);
+  }
   try {
     if (!await connectDB()) throw new Error("No database configured");
     const filter: Record<string, unknown> = { status: "published", deletedAt: null };
@@ -44,6 +66,7 @@ export async function getItems(kind: ContentKind, options: { featured?: boolean;
 }
 
 export async function getItem(kind: ContentKind, slug: string) {
+  if (kind === "projects") return (await getWorkProjects()).find((item) => item.slug === slug) || null;
   try {
     if (!await connectDB()) throw new Error("No database configured");
     const doc = await modelMap[kind].findOne({ slug, status: "published", deletedAt: null }).lean();

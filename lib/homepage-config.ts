@@ -8,14 +8,18 @@ export function safeSiteHref(value: string) {
   return safeExternalUrl(value);
 }
 export const contentReferenceSchema = z.object({ type: z.enum(["posts", "places", "projects", "photography"]), id: z.string().regex(/^[a-f\d]{24}$/i) }).strict();
-const sectionSchema = z.object({ visible: z.boolean(), eyebrow: z.string().trim().max(120), title: z.string().trim().max(180), description: z.string().trim().max(1500), references: z.array(contentReferenceSchema).max(20) }).strict();
+const sectionSchema = z.object({ visible: z.boolean(), eyebrow: z.string().trim().max(120), title: z.string().trim().max(180), description: z.string().trim().max(1500), references: z.array(contentReferenceSchema).max(20), selectionMode: z.enum(["automatic", "manual"]).optional() }).strict();
 const href = z.string().trim().max(500).refine((value) => value === "" || Boolean(safeSiteHref(value)), "Use a safe internal path, section anchor or HTTPS URL.");
-export const homepageConfigSchema = z.object({ heroImage: z.string().url().refine(isAllowedImageUrl, "Use a direct HTTPS image from a supported host."), heroAlt: z.string().trim().min(3).max(220), eyebrow: z.string().trim().max(120), headline: z.string().trim().min(2).max(180), description: z.string().trim().max(1000), primaryLabel: z.string().trim().max(100), primaryHref: href, secondaryLabel: z.string().trim().max(100), secondaryHref: href, sections: z.object({ work: sectionSchema, photography: sectionSchema, places: sectionSchema, journal: sectionSchema, about: sectionSchema }).strict() }).strict().superRefine((config, ctx) => {
+export const homepageConfigSchema = z.object({ heroImage: z.string().refine(isAllowedImageUrl, "Choose an uploaded photo or a direct HTTPS image from a supported host."), heroAlt: z.string().trim().min(3, "Describe the cover photo in at least 3 characters.").max(220), eyebrow: z.string().trim().max(120), headline: z.string().trim().min(2, "Enter a main heading.").max(180), description: z.string().trim().max(1000), primaryLabel: z.string().trim().max(100), primaryHref: href, secondaryLabel: z.string().trim().max(100), secondaryHref: href, sections: z.object({ work: sectionSchema, photography: sectionSchema, places: sectionSchema, journal: sectionSchema, about: sectionSchema }).strict() }).strict().superRefine((config, ctx) => {
   const expected = { work: "projects", photography: "photography", places: "places", journal: "posts" };
   for (const [key, type] of Object.entries(expected)) {
     const references = config.sections[key as keyof typeof expected].references;
     if (references.some((ref) => ref.type !== type)) ctx.addIssue({ code: "custom", path: ["sections", key, "references"], message: "Choose content of the matching section type." });
     if (new Set(references.map((ref) => `${ref.type}:${ref.id}`)).size !== references.length) ctx.addIssue({ code: "custom", path: ["sections", key, "references"], message: "Do not select the same item twice." });
+    if (config.sections[key as keyof typeof expected].visible && config.sections[key as keyof typeof expected].selectionMode === "manual" && !references.length) ctx.addIssue({ code: "custom", path: ["sections", key, "references"], message: "Choose at least one item or use automatic selection." });
+  }
+  for (const [label, destination] of [["primaryLabel", "primaryHref"], ["secondaryLabel", "secondaryHref"]] as const) {
+    if (Boolean(config[label]) !== Boolean(config[destination])) ctx.addIssue({ code: "custom", path: [config[label] ? destination : label], message: config[label] ? "Choose where this button should go." : "Enter button text, or clear its destination to hide it." });
   }
   if (config.sections.about.references.length) ctx.addIssue({ code: "custom", path: ["sections", "about", "references"], message: "The About section uses site settings, not content references." });
 });

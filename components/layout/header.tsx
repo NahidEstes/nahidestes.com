@@ -14,7 +14,7 @@ export function Header({ inner = false, siteTitle = "Nahid Estes", tagline }: { 
   useEffect(() => { const onScroll=()=>setScrolled(window.scrollY>24); onScroll(); window.addEventListener("scroll",onScroll); return()=>window.removeEventListener("scroll",onScroll); },[]);
   return <header className={`site-header ${inner?"inner":""} ${scrolled?"scrolled":""}`}>
     <div className="container nav-row"><Link href="/" className="brand" title={tagline}>{siteTitle.toUpperCase()}</Link>
-      <nav aria-label="Primary navigation" className={`main-nav ${open?"open":""}`}>{links.map(([label,href])=><Link key={href} className={path===href?"active":""} onClick={()=>setOpen(false)} href={href}>{label}</Link>)}</nav>
+      <nav aria-label="Primary navigation" className={`main-nav ${open?"open":""}`}>{links.map(([label,href])=><Link key={href} className={path===href || href !== "/" && path.startsWith(`${href}/`) ? "active" : ""} onClick={()=>setOpen(false)} href={href}>{label}</Link>)}</nav>
       <div className="header-actions"><HeaderSearch/><ThemeToggle/><Link className="header-cta" href="/contact">Let&apos;s Connect&nbsp; →</Link><button className="menu-btn" aria-label={open?"Close menu":"Open menu"} aria-expanded={open} onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button></div>
     </div>
   </header>;

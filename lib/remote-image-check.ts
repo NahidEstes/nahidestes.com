@@ -1,7 +1,9 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { request as httpsRequest } from "node:https";
-import { isAllowedImageUrl } from "@/lib/images";
+import { isAllowedImageUrl, isBundledWorkImageUrl, isUploadedImageUrl } from "@/lib/images";
+import { connectDB } from "@/lib/db";
+import { MediaAsset } from "@/models/MediaAsset";
 export function isPublicAddress(address: string) {
   if (isIP(address) === 4) { const [a, b, c] = address.split(".").map(Number); return !(a === 0 || a === 10 || a === 127 || a >= 224 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && (b === 168 || b === 0 || b === 2) || a === 100 && b >= 64 && b <= 127 || a === 198 && (b === 18 || b === 19 || b === 51 && c === 100) || a === 203 && b === 0 && c === 113); }
   return isIP(address) === 6 && /^[23]/i.test(address) && !/^2001:db8:/i.test(address);
@@ -9,6 +11,11 @@ export function isPublicAddress(address: string) {
 export type RemoteImageResult = { url: string; code: string; severity: "error" | "recommendation" | "ok"; checkedAt: string };
 export async function checkRemoteImage(value: string): Promise<RemoteImageResult> {
   const result = (code: string, severity: RemoteImageResult["severity"]): RemoteImageResult => ({ url: value, code, severity, checkedAt: new Date().toISOString() });
+  if (isBundledWorkImageUrl(value)) return result("OK", "ok");
+  if (isUploadedImageUrl(value)) {
+    try { if (!await connectDB()) return result("CHECK_INCONCLUSIVE", "recommendation"); return await MediaAsset.exists({ _id: value.slice(7) }) ? result("OK", "ok") : result("HTTP_404", "error"); }
+    catch { return result("CHECK_INCONCLUSIVE", "recommendation"); }
+  }
   let current = value;
   for (let hop = 0; hop < 3; hop++) {
     if (!isAllowedImageUrl(current)) return result("UNSUPPORTED_URL", "error");

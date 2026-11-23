@@ -23,6 +23,7 @@ import type { CaseStudy } from "@/lib/site-config-schema";
 import { RichTextEditor } from "./rich-text-editor";
 import { apiRequest, contentLabels, publicBases, type AdminRole, type ApiError } from "./admin-types";
 import { useToast } from "./toast-provider";
+import { isBundledWorkImageUrl } from "@/lib/images";
 
 type FormValues = {
   title: string; slug: string; excerpt: string; content: string; category: string; tags: string;
@@ -177,7 +178,7 @@ export function ContentForm({ collection, id, role, defaultAuthor }: { collectio
     if (values.title.trim().length < 2) errors.title = ["Title must be at least 2 characters."];
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(values.slug)) errors.slug = ["Use lowercase letters, numbers, and hyphens only."];
     if (values.excerpt.trim().length < 10) errors.excerpt = ["Excerpt must be at least 10 characters."];
-    if (!/^https:\/\//i.test(values.featuredImage)) errors.featuredImage = ["Enter an HTTPS image URL."];
+    if (!/^https:\/\//i.test(values.featuredImage) && !isBundledWorkImageUrl(values.featuredImage)) errors.featuredImage = ["Enter an HTTPS image URL or keep the bundled project image."];
     if (!values.featuredImageDecorative && values.imageAlt.trim().length < 3) errors.imageAlt = ["Alt text is required unless the image is decorative."];
     if (values.authorImage && !values.authorImageDecorative && values.authorImageAlt.trim().length < 3) errors.authorImageAlt = ["Alt text is required unless the image is decorative."];
     if (values.ogImage && !values.ogImageDecorative && values.ogImageAlt.trim().length < 3) errors.ogImageAlt = ["Alt text is required unless the image is decorative."];

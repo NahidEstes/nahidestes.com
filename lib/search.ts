@@ -7,6 +7,8 @@ import { PhotographyGallery } from "@/models/PhotographyGallery";
 import { compareSearchResults, emptySearchResponse, escapeSearchRegex, publicSearchFilter, searchKinds, searchTokens, toSearchResult } from "@/lib/search-core";
 import type { SearchState, SearchResponse } from "@/types/search";
 import type { ContentKind } from "@/types/content";
+import { getWorkProjects } from "@/lib/data";
+import { searchWorkItems } from "@/lib/work-search";
 
 const models = { posts: Post, places: PlaceStory, projects: Project, photography: PhotographyGallery };
 const timeout = 5000;
@@ -41,6 +43,10 @@ export async function searchPublicContent(state: SearchState): Promise<SearchRes
     const take = state.page * state.limit;
     const groups = await Promise.all(searchKinds.map(async (kind) => {
       const model = models[kind]; const selected = state.type === "all" || state.type === kind;
+      if (kind === "projects") {
+        const matches = searchWorkItems(await getWorkProjects(), state);
+        return { kind, total: matches.length, rows: selected ? matches.slice(0, take) : [] };
+      }
       const [group] = await model.aggregate<{ rows: Record<string, unknown>[]; count: { total: number }[] }>(buildSearchPipeline(state, model.collection.name, selected ? take : 1)).option({ maxTimeMS: timeout });
       return { kind, total: group?.count[0]?.total || 0, rows: selected ? (group?.rows || []).map((doc) => ({ ...toSearchResult(kind, doc, state.q), rank: Number(doc.rank || 0) })) : [] };
     }));
@@ -58,6 +64,15 @@ async function publicFilterOptions(kinds: ContentKind[]) {
   const options = { categories: [] as string[], locations: [] as string[], countries: [] as string[], technologies: [] as string[] };
   const fields = { categories: "category", locations: "location", countries: "country", technologies: "technologies" };
   await Promise.all(kinds.map(async (kind) => {
+    if (kind === "projects") {
+      for (const item of await getWorkProjects()) {
+        if (item.category) options.categories.push(item.category);
+        if (item.location) options.locations.push(item.location);
+        if (item.country) options.countries.push(item.country);
+        options.technologies.push(...(item.technologies || []));
+      }
+      return;
+    }
     const facets: PipelineStage.Facet["$facet"] = Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, [...(field === "technologies" ? [{ $unwind: "$technologies" }] : []), { $match: { [field]: { $type: "string", $ne: "" } } }, { $group: { _id: `$${field}` } }, { $sort: { _id: 1 as const } }, { $limit: 100 }]]));
     const [group] = await models[kind].aggregate([{ $match: publicSearchFilter }, { $facet: facets }]).option({ maxTimeMS: timeout });
     for (const key of Object.keys(options) as Array<keyof typeof options>) options[key].push(...(group?.[key] || []).map((entry: { _id: string }) => entry._id));
