@@ -117,6 +117,6 @@ export function LightboxImage({ src, alt, caption, location, credit, preserveAsp
   if (!lightbox) throw new Error("LightboxImage must be used inside ImageLightboxProvider");
 
   return <button ref={triggerRef} type="button" data-lightbox-id={id} style={preserveAspect ? { aspectRatio: `${width} / ${height}` } : undefined} className={`lightbox-trigger ${preserveAspect ? "preserve-aspect" : ""} ${className}`.trim()} aria-label={`Enlarge image: ${alt || caption || "photograph"}`} onClick={(event) => lightbox.open({ id, src, alt, caption, location, credit, width, height, trigger:event.currentTarget })}>
-    <Image src={src} alt={alt} fill sizes={sizes} priority={priority}/>
+    <Image src={src} alt={alt} fill sizes={sizes} loading={priority ? "eager" : undefined} fetchPriority={priority ? "high" : undefined}/>
   </button>;
 }

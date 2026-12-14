@@ -1,0 +1,75 @@
+{
+  "title": "লালবাগ কেল্লা চারটি ফ্রেমে",
+  "slug": "lalbagh-fort-in-four-frames",
+  "excerpt": "পুরান ঢাকার লালবাগ কেল্লাকে কাছ থেকে দেখা। মুঘল স্থাপত্যের রেখা, দেয়ালের খুঁটিনাটি আর পরীবিবির সমাধির ওপর ফুরিয়ে আসা আলো।",
+  "content": "<p>লালবাগ কেল্লাকে এক ফ্রেমে ধরতে গেলে অনেক খুঁটিনাটি চোখ এড়িয়ে যায়। এই চারটি ছবি সেই ছোট জায়গাগুলোতে থামে। একটি ফ্রেমে স্থাপত্যের গড়ন, পরেরটিতে দেয়ালের কাছের কাজ। শেষ ছবিতে দৃষ্টি আবার দূরে ফেরে, পরীবিবির সমাধি আর সন্ধ্যার আকাশের দিকে।</p><p>পুরান ঢাকার এই অসমাপ্ত মুঘল স্থাপনাটি সপ্তদশ শতকের। কেল্লার ইতিহাস সম্পর্কে আরও জানতে পড়ুন <a href=\"https://archaeology.gov.bd/pages/static-pages/6922e08d933eb65569e278b5\">প্রত্নতত্ত্ব অধিদপ্তরের পরিচিতি</a>। প্রতিটি ছবির সঙ্গে আলোকচিত্রীর নাম ও মূল ছবির লিঙ্ক দেওয়া আছে। ছবিগুলো <a href=\"https://www.pexels.com/license/\">Pexels লাইসেন্সে</a> প্রকাশিত।</p>",
+  "featuredImage": "https://images.pexels.com/photos/34957294/pexels-photo-34957294.jpeg?auto=compress&cs=tinysrgb&w=1600",
+  "imageAlt": "লালবাগ কেল্লার মুঘল স্থাপত্যের কাছ থেকে তোলা দৃশ্য",
+  "featuredImageCaption": "কাছে থেকে লালবাগ কেল্লার স্থাপত্য। পুরো ভবনের বদলে ফ্রেমে ধরা পড়েছে তার গড়নের একটি অংশ।",
+  "featuredImageWidth": 1600,
+  "featuredImageHeight": 1067,
+  "country": "বাংলাদেশ",
+  "location": "লালবাগ কেল্লা, পুরান ঢাকা",
+  "category": "Architecture",
+  "tags": [
+    "লালবাগ কেল্লা",
+    "পুরান ঢাকা",
+    "মুঘল স্থাপত্য",
+    "বাংলাদেশ"
+  ],
+  "status": "published",
+  "publishedAt": "2026-12-03",
+  "isFeatured": false,
+  "seoTitle": "লালবাগ কেল্লা চারটি ফ্রেমে",
+  "seoDescription": "পুরান ঢাকার লালবাগ কেল্লার মুঘল স্থাপত্য, দেয়ালের খুঁটিনাটি এবং সন্ধ্যার আলোয় পরীবিবির সমাধি নিয়ে বাংলা ফটো স্টোরি।",
+  "gallery": [
+    {
+      "id": "lalbagh-34957294",
+      "url": "https://images.pexels.com/photos/34957294/pexels-photo-34957294.jpeg?auto=compress&cs=tinysrgb&w=1600",
+      "alt": "লালবাগ কেল্লার মুঘল স্থাপত্যের কাছ থেকে তোলা দৃশ্য",
+      "caption": "কাছে থেকে লালবাগ কেল্লার স্থাপত্য। পুরো ভবনের বদলে ফ্রেমে ধরা পড়েছে তার গড়নের একটি অংশ।",
+      "width": 1600,
+      "height": 1067,
+      "location": "লালবাগ কেল্লা, ঢাকা",
+      "credit": "Tanha Tamanna Syed",
+      "source": "https://www.pexels.com/photo/lalbagh-fort-architecture-in-dhaka-bangladesh-34957294/",
+      "order": 0
+    },
+    {
+      "id": "lalbagh-34957293",
+      "url": "https://images.pexels.com/photos/34957293/pexels-photo-34957293.jpeg?auto=compress&cs=tinysrgb&w=1600",
+      "alt": "লালবাগ কেল্লার ঐতিহাসিক স্থাপত্যের উল্লম্ব ফ্রেম",
+      "caption": "উল্লম্ব ফ্রেমে কেল্লার গড়ন। দৃষ্টি নিচের রেখা ধরে ওপরের দিকে ওঠে।",
+      "width": 1600,
+      "height": 2400,
+      "location": "লালবাগ কেল্লা, ঢাকা",
+      "credit": "Tanha Tamanna Syed",
+      "source": "https://www.pexels.com/photo/lalbagh-fort-architectural-detail-in-dhaka-34957293/",
+      "order": 1
+    },
+    {
+      "id": "lalbagh-34957295",
+      "url": "https://images.pexels.com/photos/34957295/pexels-photo-34957295.jpeg?auto=compress&cs=tinysrgb&w=1600",
+      "alt": "লালবাগ কেল্লার দেয়াল ও স্থাপত্যের সূক্ষ্ম অংশের কাছের ছবি",
+      "caption": "কেল্লার কাছে এসে ছোট ছোট নকশা ও দেয়ালের পৃষ্ঠ আলাদা করে চোখে পড়ে।",
+      "width": 1600,
+      "height": 1067,
+      "location": "লালবাগ কেল্লা, ঢাকা",
+      "credit": "Tanha Tamanna Syed",
+      "source": "https://www.pexels.com/photo/architectural-details-of-lalbagh-fort-in-dhaka-34957295/",
+      "order": 2
+    },
+    {
+      "id": "lalbagh-14425602",
+      "url": "https://images.pexels.com/photos/14425602/pexels-photo-14425602.jpeg?auto=compress&cs=tinysrgb&w=1600",
+      "alt": "গোলাপি সন্ধ্যার আকাশের নিচে পরীবিবির সমাধি, সামনে জলাধার",
+      "caption": "দিনের শেষ আলোয় পরীবিবির সমাধি। ওপরের গোলাপি মেঘ আর সামনের জলাধার ফ্রেমে দুই স্তর তৈরি করেছে।",
+      "width": 1600,
+      "height": 2133,
+      "location": "পরীবিবির সমাধি, লালবাগ কেল্লা",
+      "credit": "Md Abdur Rahman",
+      "source": "https://www.pexels.com/photo/view-of-the-tomb-of-pari-bibi-in-dhaka-bangladesh-14425602/",
+      "order": 3
+    }
+  ]
+}

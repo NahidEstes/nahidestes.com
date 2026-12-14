@@ -1,5 +1,5 @@
 .page { background:var(--paper); }
-.page section,.hero { scroll-margin-top:155px; }
+.page section,.hero { scroll-margin-top:calc(var(--site-header-height) + 81px); }
 .hero { padding:117px 0 0; background:#171b13; color:#f4f0e8; overflow:hidden; }
 .heroGrid { display:grid; grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr); align-items:end; gap:3rem; }
 .heroCopy { padding:0 0 2.6rem; }
@@ -26,7 +26,7 @@
 .portraitHero .heroScreen { flex:1; width:min(100%,220px); margin:12px 0; min-height:390px; }
 .portraitHero .heroScreen img { object-fit:contain; object-position:center; border-radius:10px; }
 .portraitHero figcaption { font-size:.58rem; color:#cec5ac; margin:0 0 8px; }
-.sectionNav { position:sticky; top:74px; background:var(--paper); z-index:30; border-bottom:1px solid var(--line); }
+.sectionNav { position:sticky; top:var(--site-header-height); background:var(--paper); z-index:30; border-bottom:1px solid var(--line); }
 .sectionNav>div { display:flex; align-items:center; justify-content:center; gap:2.2rem; min-height:62px; overflow-x:auto; scrollbar-width:thin; }
 .sectionNav a { position:relative; flex-shrink:0; padding:1.15rem 0; font-size:.71rem; color:var(--text-body); }
 .sectionNav a:hover::after,.sectionNav a:focus-visible::after,.sectionNav a[aria-current="location"]::after { content:""; position:absolute; bottom:.65rem; left:0; right:0; height:1px; background:var(--gold); }
@@ -135,7 +135,7 @@
   .facts dd { font-size:.67rem; }
   .sectionNav>div { gap:1.4rem; min-height:55px; }
   .sectionNav a { font-size:.65rem; padding:1rem 0; }
-  .page section,.hero { scroll-margin-top:145px; }
+  .page section,.hero { scroll-margin-top:calc(var(--site-header-height) + 71px); }
   .challengeColumns { grid-template-columns:1fr; gap:1rem; }
   .challengeColumns>p+p { padding-left:0; border-left:0; }
   .flow { grid-template-columns:1fr; gap:1.9rem; margin-top:1.5rem; }
